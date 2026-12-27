@@ -4,8 +4,8 @@ const CHEIE = 'achizitii-sci-1';
 const citeste = () => { try { return JSON.parse(localStorage.getItem(CHEIE)); } catch (e) { return null; } };
 const S = Object.assign({ t: '', cine: 0, db: null, filtru: 'active', santier: '', cauta: '', ciorne: {} }, citeste() || {});
 // Ce ascunde comenzi nu se ține minte între deschideri, ca nimeni să nu piardă una din vedere
-const fara = () => Object.assign(S, { card: '', sapt: '', furnizor: '', filtre: false, cauta: '' });
-fara(); S.grup = S.grup || 'santier'; S.inchise = S.inchise || [];
+const fara = () => Object.assign(S, { card: '', sapt: '', furnizor: '', filtre: false, cauta: '', inchise: [] });
+fara(); S.grup = S.grup || 'santier';
 const tine = () => { try { localStorage.setItem(CHEIE, JSON.stringify(S)); } catch (e) { try { localStorage.setItem(CHEIE, JSON.stringify({ ...S, db: null })); } catch (y) {} } };
 
 const $ = id => document.getElementById(id), app = $('app');
