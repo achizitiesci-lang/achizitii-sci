@@ -43,6 +43,15 @@ function totArm(r) { return Object.keys(r).filter(k => /^D\d/.test(k)).reduce((s
 function peSantier(l) { const u = {}; [...l].sort((a, b) => a.data < b.data ? -1 : a.data > b.data ? 1 : a.id - b.id).forEach(r => { u[r.inventar] = r; }); return Object.values(u).filter(r => r.miscare === 'Primire'); }
 
 /* Comanda de beton, așa cum o citește furnizorul în grup */
+const CLASE_BETON = ['C8/10', 'C12/15', 'C16/20 simplu', 'C16/20 pe prundiș', 'C20/25 simplu', 'C20/25 pe prundiș', 'C25/30 simplu', 'C25/30 pe prundiș', 'C30/37'];
+/** Ce s-a schimbat într-o comandă de beton, pe înțelesul furnizorului. */
+function schimbariBeton(v, n) {
+  const z = d => d.split('-').reverse().join('.'), beton = o => o.linii.map(l => String(l.cant).replace('.', ',') + ' m³ ' + l.clasa + (l.nota ? ', ' + l.nota : '')).join(' + ');
+  const turnare = o => o.turnare === 'pompa' ? 'cu pompa' + (o.pompa ? ', ' + String(o.pompa).replace('.', ',') + ' m' : '') : 'din jgheab';
+  return [['Data', o => z(o.data)], ['Ora', o => o.ora], ['Cantitatea', beton], ['Betonare', turnare], ['Servicii pompare', o => o.pompare], ['Element', o => [o.element, o.bloc].filter(Boolean).join(', ')], ['Tasare con', o => o.tasare], ['Anti-îngheț', o => o.inghet && o.inghet + ' °C'],
+    ['Contact', o => o.contact], ['Mențiune', o => o.nota], ['Compania', o => o.companie], ['Locația', o => o.locatie]]
+    .filter(([, f]) => String(f(v) || '') !== String(f(n) || '')).map(([t, f]) => t + ': ' + (f(n) || 'fără') + ' (era ' + (f(v) || 'necompletat') + ')');
+}
 const totalBeton = l => Math.round(l.reduce((s, x) => s + (+x.cant || 0), 0) * 100) / 100;
 function mesajBeton(o) {
   const m3 = x => String(x).replace('.', ',') + ' m³', r = (t, v) => v ? t + ': ' + v : null, l = o.linii;
