@@ -86,4 +86,5 @@ nav a{flex:none;min-height:76px;justify-content:center;color:#C9D3E0}nav a[aria-
 .alarme{padding-top:env(safe-area-inset-top,0);background:var(--bara)}
 .alarma{background:var(--port);color:#1B2A41;padding:6px 16px;display:flex;align-items:center;gap:12px;font-size:14px;font-weight:600;min-height:52px}.alarma[hidden]{display:none}.alarma span{flex:1}.alarma button{border:0;border-radius:8px;background:#1B2A41;color:#fff;font-weight:700;min-height:44px;padding:6px 14px}
 #mesaj{pointer-events:none}
-.lucru button:not(#a-stop),.lucru form{opacity:.6;pointer-events:none}.fisa .cod{font-size:24px;letter-spacing:1px;user-select:all}.marca{padding-top:calc(28px + env(safe-area-inset-top,0px))}
+.lucru button:not(#a-stop),.lucru form{opacity:.6;pointer-events:none}.fisa .cod{font-size:24px;letter-spacing:1px;user-select:all}.linie.bet{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.linie.bet>:first-child{grid-column:auto}.linie.bet>:nth-child(3){grid-column:1/-1}.mesaj{font:inherit;white-space:pre-wrap;overflow-wrap:anywhere;margin:10px 0 0}
+.marca{padding-top:calc(28px + env(safe-area-inset-top,0px))}

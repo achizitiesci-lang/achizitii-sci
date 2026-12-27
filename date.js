@@ -41,3 +41,16 @@ function semn(r) { return r.miscare === 'Retur' ? -r.nr : +r.nr; }
 function totArm(r) { return Object.keys(r).filter(k => /^D\d/.test(k)).reduce((s, k) => s + (+r[k] || 0), 0); }
 // ultima mișcare a fiecărui utilaj; rămâne pe șantier dacă a fost primire
 function peSantier(l) { const u = {}; [...l].sort((a, b) => a.data < b.data ? -1 : a.data > b.data ? 1 : a.id - b.id).forEach(r => { u[r.inventar] = r; }); return Object.values(u).filter(r => r.miscare === 'Primire'); }
+
+/* Comanda de beton, așa cum o citește furnizorul în grup */
+const totalBeton = l => Math.round(l.reduce((s, x) => s + (+x.cant || 0), 0) * 100) / 100;
+function mesajBeton(o) {
+  const m3 = x => String(x).replace('.', ',') + ' m³', r = (t, v) => v ? t + ': ' + v : null, l = o.linii;
+  return ['Bună ziua!', r('Comanda', o.cod), r('Compania', o.companie), r('Locația', o.locatie), r('Data', o.data.split('-').reverse().join('.')), r('Ora', o.ora), '',
+    'Element betonare: ' + o.element + (o.bloc ? ', ' + o.bloc : ''),
+    'Cantitatea: ' + (l.length > 1 ? '' : m3(l[0].cant) + ' ' + l[0].clasa + (l[0].nota ? ', ' + l[0].nota : '')),
+    ...(l.length > 1 ? l.map(x => m3(x.cant) + ' ' + x.clasa + (x.nota ? ', ' + x.nota : '')).concat('Total: ' + m3(totalBeton(l))) : []), '',
+    'Betonare: ' + (o.turnare === 'pompa' ? 'cu pompa' + (o.pompa ? ', ' + String(o.pompa).replace('.', ',') + ' m' : '') : 'din jgheab'),
+    o.turnare === 'pompa' ? r('Servicii pompare', o.pompare) : null, r('Tasare con', o.tasare), r('Plastifiant anti-îngheț', o.inghet && o.inghet + ' °C'), r('Mențiune', o.nota),
+    r('Nr. de contact', o.contact), 'Mulțumesc.'].filter(x => x !== null).join('\n');
+}

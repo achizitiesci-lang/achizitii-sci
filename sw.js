@@ -16,6 +16,6 @@ self.addEventListener('push', e => {
 });
 self.addEventListener('notificationclick', e => {
   e.notification.close();
-  const cod = /^\w+$/.test(e.notification.data.cod) ? 'comanda-' + e.notification.data.cod : '';
+  const cod = /^\w+$/.test(e.notification.data.cod) ? (e.notification.data.cod[0] === 'B' ? 'beton-' : 'comanda-') + e.notification.data.cod : '';
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(l => l.length ? l[0].focus().then(c => cod && c.postMessage({ mergi: cod })) : self.clients.openWindow('./' + (cod ? '#' + cod : ''))));
 });

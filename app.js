@@ -29,7 +29,7 @@ const ic = n => `<svg viewBox="0 0 24 24" aria-hidden="true">${IC[n]}</svg>`;
 const FILE = { Responsabil: [['comenzi', 'Comenzi'], ['noua', 'Comandă'], ['asistent', 'Asistent'], ['registre', 'Registre'], ['rezumat', 'Rezumat']], 'Achiziții': [['comenzi', 'Comenzi'], ['registre', 'Registre'], ['rezumat', 'Rezumat']], 'Șofer': [['comenzi', 'Curse'], ['asistent', 'Asistent']], Conducere: [['rezumat', 'Rezumat'], ['comenzi', 'Comenzi'], ['registre', 'Registre']], Administrator: [['angajati', 'Angajați'], ['rezumat', 'Rezumat'], ['comenzi', 'Comenzi'], ['registre', 'Registre']] };
 
 const ruta = () => { const h = location.hash.slice(1), i = h.indexOf('-'); const a = i < 0 ? h : h.slice(0, i), b = i < 0 ? '' : h.slice(i + 1);
-  const baza = { comanda: 'comenzi', registru: 'registre', adauga: 'registre', angajat: 'angajati' }[a] || a;
+  const baza = { comanda: 'comenzi', beton: 'comenzi', registru: 'registre', adauga: 'registre', angajat: 'angajati' }[a] || a;
   if (a === 'fisa') return { ec: a, arg: '', baza: a };
   if (!FILE[om().rol].some(f => f[0] === baza)) return { ec: FILE[om().rol][0][0], arg: '', baza: FILE[om().rol][0][0] };
   return { ec: a, arg: b, baza }; };
@@ -98,6 +98,7 @@ const randComanda = (c, ales) => `<li><a class="rand${urgent(c) ? ' urg' : ''}${
 const alegeSantier = (toate = true) => om().santiere.length > 1 ? `<select id="f-santier" aria-label="Șantier">${toate ? `<option value="">${om().rol !== 'Responsabil' ? 'Toate șantierele' : 'Șantierele mele'}</option>` : ''}${optiuni(om().santiere, S.santier)}</select>` : '';
 
 function lista(ales) {
+  if (S.filtru === 'beton' && areBeton()) return listaBeton(ales);
   const q = S.cauta.trim().toLowerCase(), sofer = om().rol === 'Șofer';
   let l = S.db.comenzi.filter(vad).filter(c => (S.filtru === 'incheiate') === (incheiat(c) || (sofer && !!c.t.livrat)));
   if (!sofer && S.santier) l = l.filter(c => c.santier === S.santier);
@@ -107,7 +108,7 @@ function lista(ales) {
   const g = S.filtru === 'incheiate' || sofer ? [['', l]] : [[{ 'Achiziții': 'De rezolvat de achiziții', Responsabil: 'De confirmat pe șantier' }[om().rol], l.filter(asteapta)], ['În curs', l.filter(c => !asteapta(c))]];
   const plin = g.filter(x => x[1].length);
   return `<div class="unelte">${sofer ? '' : `${alegeSantier()}<input id="f-cauta" type="search" aria-label="Caută" placeholder="Caută material, furnizor, șofer" value="${esc(S.cauta)}">`}
-<div class="seg">${[['active', sofer ? 'De făcut' : 'Active'], ['incheiate', sofer ? 'Livrate' : 'Încheiate']].map(f => `<button data-f="${f[0]}" aria-pressed="${S.filtru === f[0]}">${f[1]}</button>`).join('')}</div></div>
+${filtre()}</div>
 <div id="randuri">${plin.length ? plin.map(x => (x[0] ? `<h2>${x[0]} (${x[1].length})</h2>` : '') + `<ul class="lista">${x[1].map(c => randComanda(c, ales)).join('')}</ul>`).join('') : `<p class="gol">${q || S.santier ? 'Nimic la această căutare.' : sofer ? 'Nu aveți curse aici. Când vi se dă o comandă, apare singură.' : 'Nicio comandă aici.'}</p>`}</div>`;
 }
 
@@ -147,7 +148,7 @@ ${Array.from({ length: c.poze || 0 }, (_, i) => poze.has(c.cod + i) ? `<img clas
 const linii = () => { try { return JSON.parse(V('n-linii', '')) } catch (e) { return [{ m: '', c: '', u: 'buc' }]; } };
 function noua() {
   const L = linii(), u = V('n-urgent') === 'da', sa = V('n-santier', S.santier || om().santiere[0]);
-  return `<form id="f-noua" class="fisa">${ajutor('noua')}<div class="pereche"><div><label for="n-santier">Șantier</label><select id="n-santier" required>${optiuni(om().santiere, sa, sa ? '' : 'Alegeți')}</select></div>
+  return `${taburi(false)}<form id="f-noua" class="fisa">${ajutor('noua')}<div class="pereche"><div><label for="n-santier">Șantier</label><select id="n-santier" required>${optiuni(om().santiere, sa, sa ? '' : 'Alegeți')}</select></div>
 <div><label for="n-bloc">Bloc / Zonă</label><select id="n-bloc" required>${optiuni(blocuri(sa), V('n-bloc'), 'Alegeți')}</select></div></div>
 <fieldset><legend>Necesar până la</legend><div class="seg"><button type="button" class="u" data-urgent="da" aria-pressed="${u}">Urgent</button><button type="button" data-urgent="" aria-pressed="${!u}">La o dată</button></div>
 ${u ? '' : `<input id="n-termen" type="date" aria-label="Data" required min="${azi()}" value="${esc(V('n-termen', peste(3)))}" style="margin-top:8px">`}</fieldset>
@@ -178,6 +179,68 @@ function rezumat() {
 <section class="fisa" style="margin-bottom:22px"><h2>Comenzi deschise pe șantiere</h2><ul class="bari">${pe.map(([s, n, r]) => `<li><div><span>${esc(s)}</span><span>${n}${r ? `, din care ${r} ${r === 1 ? 'urgentă sau întârziată' : 'urgente sau întârziate'}` : ''}</span></div><i><u class="r" style="width:${r / max * 100}%"></u><u style="width:${(n - r) / max * 100}%"></u></i></li>`).join('')}</ul></section>
 <h2>Din registre</h2><div class="cupa">${cifre([['m³ de beton livrați', reg('beton')[0][1]], ['tone de armătură livrate', reg('armatura')[0][1]], ['paleți pe șantier', reg('paleti')[0][1]], ['utilaje SCI pe șantier', ut[0][1]], ['utilaje defecte sau în reparație', ut[1][1]], ['predări de chei nerestituite', reg('chei')[0][1]]])}</div>
 `;
+}
+
+// ---------- Betonul: comanda pleacă în grupul furnizorului
+const CLASE = REGISTRE.find(g => g.id === 'beton').campuri.find(c => c[0] === 'clasa')[3];
+const areBeton = () => !!S.db.beton;
+const TEXTB = { netrimisa: 'Nu a ajuns în grup', trimisa: 'Așteaptă confirmarea furnizorului', confirmata: 'Confirmată de furnizor', refuzata: 'Furnizorul nu poate livra', anulata: 'Anulată', livrata: 'Livrată' };
+const gataB = o => ['anulata', 'livrata'].includes(o.stare);
+const deScris = o => ['trimisa', 'confirmata'].includes(o.stare) && o.data <= azi();
+const asteaptaB = o => ['netrimisa', 'refuzata'].includes(o.stare) || (om().rol === 'Responsabil' && o.stare === 'confirmata' && o.data < azi()) || (o.stare === 'trimisa' && o.data <= peste(1));
+const m3 = o => nr(totalBeton(o.linii)) + ' m³';
+const cand = o => (o.data === azi() ? 'Azi' : o.data === peste(1) ? 'Mâine' : zi(o.data)) + ', ' + o.ora;
+const filtre = () => { const sofer = om().rol === 'Șofer'; return `<div class="seg">${[['active', sofer ? 'De făcut' : 'Active'], ['incheiate', sofer ? 'Livrate' : 'Încheiate'], ...(areBeton() ? [['beton', 'Beton']] : [])].map(f => `<button data-f="${f[0]}" aria-pressed="${S.filtru === f[0]}">${f[1]}</button>`).join('')}</div>`; };
+const randBeton = (o, ales) => `<li><a class="rand${o.stare === 'refuzata' ? ' urg' : ''}${ales === o.cod ? ' ales' : ''}${gataB(o) ? ' gata' : ''}" href="#beton-${esc(o.cod)}"${ales === o.cod ? ' aria-current="true"' : ''}><div class="cap"><h3>${esc(o.element)}</h3><strong>${m3(o)}</strong></div><p>${esc(o.santier)}${o.bloc ? ', ' + esc(o.bloc) : ''}</p><div class="jos"><b>${TEXTB[o.stare]}</b><span>${cand(o)}</span></div></a></li>`;
+function listaBeton(ales) {
+  const l = S.db.beton.filter(o => !S.santier || o.santier === S.santier), k = o => o.data + o.ora, d = l.filter(o => !gataB(o)).sort((a, b) => k(a) < k(b) ? -1 : 1), g = l.filter(gataB).sort((a, b) => k(a) < k(b) ? 1 : -1);
+  return `<div class="unelte">${alegeSantier()}${filtre()}</div>${om().rol === 'Responsabil' ? '<a class="cta" style="margin:0 0 16px" href="#noua-beton">Comandă beton</a>' : ''}<div id="randuri">${[['Urmează', d], ['Încheiate', g]].filter(x => x[1].length).map(x => `<h2>${x[0]} (${x[1].length})</h2><ul class="lista">${x[1].map(o => randBeton(o, ales)).join('')}</ul>`).join('') || '<p class="gol">Nicio comandă de beton aici.</p>'}</div>`;
+}
+function beton(o) {
+  const rand = (t, v) => v ? `<dt>${t}</dt><dd>${esc(v)}</dd>` : '', r = om().rol === 'Responsabil', i = 'bp-' + o.cod, sig = sigur === 'bAnul' + o.cod;
+  let jos = '';
+  if (r && o.stare === 'netrimisa') jos += `<button class="cta mare" data-biar="${esc(o.cod)}">Trimite din nou</button>`;
+  if (r && deScris(o)) jos += `<section class="fisa"><h2>Cât s-a livrat</h2><form id="f-bprimit" data-b="${esc(o.cod)}">${o.linii.map((l, k) => `<label for="${i}-${k}">${esc(l.clasa)}${l.nota ? ', ' + esc(l.nota) : ''} (m³)</label><input id="${i}-${k}" inputmode="decimal" required value="${esc(V(i + '-' + k, String(l.livrat ?? l.cant).replace('.', ',')))}"${l.livrat !== undefined ? ' disabled' : ''}>`).join('')}<label for="${i}-aviz">Nr. aviz</label><input id="${i}-aviz" maxlength="60" value="${esc(V(i + '-aviz'))}"><button class="cta">Trece în registrul de beton</button></form></section>`;
+  if (r) jos += `<button class="doi" data-bfel="${esc(o.cod)}">Comandă la fel</button>`;
+  if (r && !gataB(o)) jos += `<button class="${sig ? 'cta sigur' : 'doi rau'}" data-banul="${esc(o.cod)}">${sig ? 'Apăsați încă o dată pentru confirmare' : 'Anulează comanda'}</button>`;
+  const pas = (t, cine, c) => `<li${c ? ' class="da"' : ''}><span>${t}${cine ? '<small>' + esc(cine) + '</small>' : ''}</span>${c ? `<time>${ora(c)}</time>` : ''}</li>`;
+  return `<article class="fisa"><h1>${esc(o.element)}</h1><p class="cant">${m3(o)}</p><dl>${rand('Când', cand(o))}${rand('Șantier', o.santier + (o.bloc ? ', ' + o.bloc : ''))}${o.linii.map(l => rand(l.clasa, nr(l.cant) + ' m³' + (l.nota ? ', ' + l.nota : '') + (l.livrat !== undefined ? ', livrat ' + nr(l.livrat) + ' m³' : ''))).join('')}${rand('Turnare', o.turnare === 'pompa' ? 'Cu pompa' + (o.pompa ? ', ' + nr(numar(o.pompa)) + ' m' : '') : 'Din jgheab')}${rand('Servicii pompare', o.pompare)}${rand('Tasare con', o.tasare)}${rand('Anti-îngheț', o.inghet && o.inghet + ' °C')}${rand('Mențiune', o.nota)}${rand('Contact', o.contact)}${rand('Aviz', o.aviz)}</dl></article>
+${jos}<section class="fisa" style="margin-top:14px"><h2>${TEXTB[o.stare]}</h2><ol class="drum">${pas('Trimisă în grup', o.de, o.tTrimis)}${o.raspuns ? pas(o.raspuns === 'da' ? 'Confirmată de furnizor' : 'Furnizorul nu poate livra', o.raspunsDe, o.tRaspuns) : gataB(o) ? '' : pas('Confirmată de furnizor')}${o.tAnulat ? pas('Anulată', o.anulatDe, o.tAnulat) : pas('Livrată și trecută în registru', '', o.tLivrat)}</ol></section>`;
+}
+const taburi = b => areBeton() ? `<div class="seg" style="margin-bottom:14px"><button data-mergi="noua" aria-pressed="${!b}">Materiale</button><button data-mergi="noua-beton" aria-pressed="${b}">Beton</button></div>` : '';
+const liniiB = () => { try { return JSON.parse(V('b-linii', '')); } catch (e) { return [{ cant: '', clasa: '', nota: '' }]; } };
+let VEZI = false;
+const comandaB = () => { const v = (k, x = '') => String(V('b-' + k, x)).trim(), sa = v('santier', S.santier || om().santiere[0]), loc = S.db.locuri[sa] || ['', ''], p = v('turnare') === 'pompa', ult = S.db.beton.filter(o => o.santier === sa && o.de === om().nume).at(-1);
+  return { santier: sa, bloc: v('bloc'), data: v('data', peste(1)), ora: v('ora', '08:00'), element: v('element'), linii: liniiB(), turnare: p ? 'pompa' : 'jgheab', pompa: p ? v('pompa') : '', pompare: p ? v('pompare') : '', tasare: v('tasare'), inghet: v('inghet'), contact: v('contact', ult ? ult.contact : om().telefon || ''), nota: v('nota'), companie: v('companie', loc[0]), locatie: v('locatie', loc[1]) }; };
+const deTrimis = () => { const o = comandaB(); return { ...o, pompa: numar(o.pompa) || '', linii: o.linii.map(l => ({ cant: numar(l.cant), clasa: l.clasa, nota: l.nota.trim() })) }; };
+function nouaBeton() {
+  const o = comandaB(), camp = (k, t, a = '', x = '') => `<div><label for="b-${k}">${t}</label><input id="b-${k}" value="${esc(o[k])}" ${a}>${x}</div>`;
+  if (VEZI) return `${taburi(true)}<section class="fisa"><h2>Așa apare în grupul furnizorului</h2><pre class="mesaj">${esc(mesajBeton(deTrimis()))}</pre></section><button class="cta mare" id="b-trimite">Trimite în grup</button><button class="doi" id="b-inapoi">Modifică</button>`;
+  return `${taburi(true)}<form id="f-beton" class="fisa"><div class="pereche"><div><label for="b-santier">Șantier</label><select id="b-santier" required>${optiuni(om().santiere, o.santier)}</select></div><div><label for="b-bloc">Bloc / Zonă</label><select id="b-bloc">${optiuni(blocuri(o.santier), o.bloc, 'Fără bloc')}</select></div>
+${camp('data', 'Data turnării', `type="date" required min="${azi()}"`)}${camp('ora', 'Ora', 'type="time" required')}</div>${camp('element', 'Ce se toarnă', 'required maxlength="150" placeholder="fundație, scară −0,100 … +2,900"')}
+<fieldset><legend>Beton</legend>${o.linii.map((x, i) => `<div class="linie bet"><div><label for="b-c${i}">Cantitate (m³)</label><input id="b-c${i}" data-bl="${i}" data-k="cant" inputmode="decimal" required value="${esc(x.cant)}"></div><div><label for="b-k${i}">Clasa</label><select id="b-k${i}" data-bl="${i}" data-k="clasa" required>${optiuni(CLASE, x.clasa, 'Alegeți')}</select></div><div><label for="b-n${i}">Precizări</label><input id="b-n${i}" data-bl="${i}" data-k="nota" maxlength="100" placeholder="elicopterizare, tip agregat" value="${esc(x.nota)}"></div>${o.linii.length > 1 ? `<button type="button" class="sterge" data-bsterge="${i}">Scoate acest beton</button>` : ''}</div>`).join('')}</fieldset>${o.linii.length < 8 ? '<button type="button" class="doi" id="b-inca">Mai adaugă un beton</button>' : ''}
+<fieldset><legend>Turnare</legend><div class="seg"><button type="button" data-turnare="jgheab" aria-pressed="${o.turnare !== 'pompa'}">Din jgheab</button><button type="button" data-turnare="pompa" aria-pressed="${o.turnare === 'pompa'}">Cu pompa</button></div>${o.turnare === 'pompa' ? `<div class="pereche">${camp('pompa', 'Lungimea pompei (m)', 'inputmode="decimal"')}${camp('pompare', 'Servicii pompare', 'maxlength="80" placeholder="cine pompează"')}</div>` : ''}</fieldset>
+<div class="pereche">${camp('tasare', 'Tasare con (plasticitate)', 'maxlength="30" placeholder="18 sau 8-10"')}<div><label for="b-inghet">Plastifiant anti-îngheț</label><select id="b-inghet">${optiuni(['-5', '-10', '-15'], o.inghet, 'Fără', x => 'până la ' + x + ' °C')}</select></div></div>
+${camp('contact', 'Telefon și persoana de contact', 'required maxlength="120"')}${camp('nota', 'Mențiune', 'maxlength="300"')}<div class="pereche">${camp('companie', 'Compania', 'required maxlength="80"')}${camp('locatie', 'Locația', 'required maxlength="150"')}</div><button class="cta mare">Vezi mesajul</button></form>`;
+}
+async function apasaBeton(b) {
+  const d = b.dataset, L = () => liniiB(), pune = l => { S.ciorne['b-linii'] = JSON.stringify(l); };
+  if (d.turnare) { S.ciorne['b-turnare'] = d.turnare; arata(); return true; }
+  if (d.bsterge) { const l = L(); l.splice(+d.bsterge, 1); pune(l); arata(); return true; }
+  if (b.id === 'b-inca') { const l = L(); l.push({ cant: '', clasa: '', nota: '' }); pune(l); arata(); $('b-c' + (l.length - 1)).focus(); return true; }
+  if (b.id === 'b-inapoi') { VEZI = false; arata(); return true; }
+  if (b.id === 'b-trimite') { const x = await trimite('beton', deTrimis()); if (x) { uita('b-'); VEZI = false; S.filtru = 'beton'; S.santier = ''; spune(x.spune || 'Comanda este în grup. Vă anunțăm când răspunde furnizorul.', 9000); mergi('beton-' + x.cod); } return true; }
+  if (d.biar) { if (await trimite('betonIar', { cod: d.biar })) spune('Comanda este în grup.'); arata(); return true; }
+  if (d.bfel) { const o = S.db.beton.find(x => x.cod === d.bfel); uita('b-'); for (const k of ['santier', 'bloc', 'ora', 'element', 'turnare', 'pompa', 'pompare', 'tasare', 'inghet', 'contact', 'nota', 'companie', 'locatie']) S.ciorne['b-' + k] = String(o[k] ?? ''); S.ciorne['b-data'] = o.data > azi() ? o.data : peste(1); pune(o.linii.map(l => ({ cant: String(l.cant).replace('.', ','), clasa: l.clasa, nota: l.nota }))); VEZI = false; mergi('noua-beton'); return true; }
+  if (d.banul) { const k = 'bAnul' + d.banul; if (sigur !== k) { sigur = k; arata(); setTimeout(() => { if (sigur === k) { sigur = ''; arata(); } }, 5000); return true; } sigur = ''; if (await trimite('betonAnulat', { cod: d.banul })) spune('Comanda este anulată. Furnizorul este anunțat în grup.'); arata(); return true; }
+  return false;
+}
+async function trimiteBeton(f) {
+  if (f.id === 'f-beton') { for (let i = 0; i < liniiB().length; i++) if (!cereNumar($('b-c' + i))) return; const t = $('b-contact'); if (!/\d{6}/.test(t.value.replace(/[\s-]/g, ''))) { t.setCustomValidity('Scrieți un număr de telefon.'); t.reportValidity(); return; } if ($('b-pompa') && $('b-pompa').value.trim() && !cereNumar($('b-pompa'))) return; VEZI = true; arata(); document.querySelector('.corp>*').scrollTop = 0; document.querySelector('.corp').scrollTop = 0; return; }
+  const o = S.db.beton.find(x => x.cod === f.dataset.b), i = 'bp-' + o.cod, cant = [];
+  for (let k = 0; k < o.linii.length; k++) { const x = $(i + '-' + k), zero = /^0([.,]0+)?$/.test(x.value.trim()); if (!zero && !cereNumar(x)) return; cant.push(zero ? 0 : numar(x.value)); }
+  if (await trimite('betonPrimit', { cod: o.cod, cant, aviz: $(i + '-aviz').value.trim() })) { uita(i + '-'); spune('Trecut în registrul de beton.'); }
+  arata();
 }
 
 // ---------- Intrare, fișa postului, angajați
@@ -343,17 +406,20 @@ let ultim = '';
 function arata() {
   if (!om()) { app.className = 'afara'; app.innerHTML = intrare(); ultim = ''; return tine(); }
   app.className = '';
+  if (location.hash !== '#noua-beton') VEZI = false;
   const { ec, arg, baza } = ruta(), eu = om(), poz = [...document.querySelectorAll('.corp,.corp>*')].map(x => x.scrollTop);
   const activ = document.activeElement && document.activeElement.id, cur = activ && document.activeElement.selectionStart;
   const c = ec === 'comanda' && S.db.comenzi.find(x => x.cod === arg && vad(x)), g = ['registru', 'adauga'].includes(ec) && REGISTRE.find(x => x.id === arg);
+  const bt = ec === 'beton' && (S.db.beton || []).find(x => x.cod === arg);
+  if (bt) S.filtru = 'beton'; else if (S.filtru === 'beton' && (c || !areBeton())) S.filtru = 'active';
   let titlu = (FILE[eu.rol].find(f => f[0] === baza) || [])[1], inapoi = '', corp;
   const doua = (st, dr, areDr) => `<main class="corp doua${areDr ? '' : ' lista-ea'}"><div class="pan stanga">${st}</div><div class="pan dreapta">${dr}</div></main>`;
-  if (baza === 'comenzi') { corp = doua(lista(c && c.cod), c ? comanda(c) : `<p class="gol">Alegeți o ${eu.rol === 'Șofer' ? 'cursă' : 'comandă'} din listă.</p>`, c); if (c) { titlu = 'Comanda ' + c.cod; inapoi = 'comenzi'; } }
+  if (baza === 'comenzi') { corp = doua(lista(c ? c.cod : bt && bt.cod), bt ? beton(bt) : c ? comanda(c) : `<p class="gol">Alegeți o ${eu.rol === 'Șofer' ? 'cursă' : 'comandă'} din listă.</p>`, c || bt); if (bt) { titlu = 'Beton ' + bt.cod; inapoi = 'comenzi'; } if (c) { titlu = 'Comanda ' + c.cod; inapoi = 'comenzi'; } }
   else if (baza === 'registre') { corp = doua(registre(g && g.id), g ? (ec === 'adauga' && eu.rol === 'Responsabil' ? adauga(g) : registru(g)) : '<p class="gol">Alegeți un registru din listă.</p>', g); if (g) { titlu = g.nume; inapoi = ec === 'adauga' ? 'registru-' + g.id : 'registre'; } }
   else if (baza === 'angajati') { const o = S.db.oameni.find(x => String(x.id) === arg), are = o || arg === 'nou'; corp = doua(angajati(arg), are ? angajat(o) : '<p class="gol">Alegeți un angajat din listă.</p>', are); if (are) { titlu = o ? o.nume : 'Angajat nou'; inapoi = 'angajati'; } }
   else if (baza === 'fisa') { titlu = 'Contul meu'; inapoi = FILE[eu.rol][0][0]; corp = `<main class="corp"><div class="pan">${notificari()}${fisa(eu)}<button class="doi" id="iesire">Ieși din cont</button></div></main>`; }
-  else corp = `<main class="corp"><div class="pan">${baza === 'noua' ? noua() : baza === 'asistent' ? asistent() : rezumat()}</div></main>`;
-  const n = S.db.comenzi.filter(x => vad(x) && !incheiat(x) && asteapta(x)).length;
+  else corp = `<main class="corp"><div class="pan">${baza === 'noua' ? (arg === 'beton' && areBeton() ? nouaBeton() : noua()) : baza === 'asistent' ? asistent() : rezumat()}</div></main>`;
+  const n = S.db.comenzi.filter(x => vad(x) && !incheiat(x) && asteapta(x)).length + (S.db.beton || []).filter(x => !gataB(x) && asteaptaB(x)).length;
   app.innerHTML = `<div class="alarme"><div id="fara-net" class="alarma"${FARA_NET ? '' : ' hidden'}><span>Fără legătură cu serverul. Vedeți ultimele date primite.</span></div>${baza === 'fisa' ? '' : avertisment()}</div><header class="sus">${inapoi ? `<button class="inapoi" data-mergi="${inapoi}" aria-label="Înapoi">${ic('inapoi')}</button>` : ''}<div><h1>${esc(titlu)}</h1><p>${esc(eu.nume)}, ${esc(eu.functie.toLowerCase())}</p></div>${baza === 'fisa' ? '' : `<a class="inapoi" href="#fisa" aria-label="Contul meu și fișa postului">${ic('eu')}</a>`}</header>${corp}
 <nav aria-label="Meniu">${FILE[eu.rol].map(f => `<a href="#${f[0]}"${f[0] === baza ? ' aria-current="page"' : ''}>${ic(f[1] === 'Curse' ? 'curse' : f[0])}<span>${f[1]}</span>${f[0] === 'comenzi' && n ? `<b aria-label="${n} de rezolvat">${n}</b>` : ''}</a>`).join('')}</nav>`;
   const acum = S.cine + baza, e = [...document.querySelectorAll('.corp,.corp>*')];
@@ -381,6 +447,7 @@ app.addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b) return;
   const d = b.dataset;
   if (d.mergi) return mergi(d.mergi);
+  if (await apasaBeton(b)) return;
   if (d.n === 'porneste') return pornesteNotificari();
   if (d.n === 'proba') { if (await trimite('proba', { acum: Date.now() })) spune('Trimisă. Apare în câteva secunde.'); return; }
   if (d.n === 'instaleaza') { instalare.prompt(); instalare = null; return arata(); }
@@ -416,6 +483,8 @@ const scrie = e => {
   if (x.id === 'f-cauta') { S.cauta = x.value; return arata(); }
   if (x.id === 'f-santier') { S.santier = x.value; return arata(); }
   if (x.id === 'n-santier' || /^g-\w+-santier$/.test(x.id)) { S.ciorne[x.id] = x.value; return arata(); }
+  if (x.id === 'b-santier') { S.ciorne[x.id] = x.value; ['bloc', 'companie', 'locatie', 'contact'].forEach(k => delete S.ciorne['b-' + k]); return arata(); }
+  if (x.dataset.bl !== undefined) { const L = liniiB(); L[+x.dataset.bl][x.dataset.k] = x.value; S.ciorne['b-linii'] = JSON.stringify(L); return tine(); }
   if (x.dataset.l !== undefined) { const L = linii(); L[+x.dataset.l][x.dataset.k] = x.value; S.ciorne['n-linii'] = JSON.stringify(L); return tine(); }
   if (x.id && !['file', 'password'].includes(x.type)) { S.ciorne[x.id] = x.type === 'checkbox' ? (x.checked ? 'da' : '') : x.value; if (x.dataset.rol) { ['functie', 'atributii'].forEach(k => { S.ciorne[x.dataset.rol + k] = [].concat(ROLURI[x.value][k]).join('\n'); }); return arata(); } tine(); }
 };
@@ -455,6 +524,7 @@ app.addEventListener('submit', async e => {
     uita('o-' + (o ? o.id : 'nou') + '-'); spune(o ? 'Datele au fost salvate.' : 'Contul a fost creat. Dați angajatului codul de intrare.');
     return mergi('angajat-' + x.id);
   }
+  if (f.id === 'f-beton' || f.id === 'f-bprimit') return trimiteBeton(f);
   if (f.id === 'f-desemneaza') {
     const sofer = f.sofer.value;
     if (!await trimite('desemneaza', { cod: c.cod, furnizor: f.furnizor.value.trim(), sofer, nota: f.nota.value.trim() })) return;
