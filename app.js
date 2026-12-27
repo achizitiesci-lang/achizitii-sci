@@ -184,7 +184,7 @@ function rezumat() {
 // ---------- Betonul: comanda pleacă în grupul furnizorului
 const CLASE = REGISTRE.find(g => g.id === 'beton').campuri.find(c => c[0] === 'clasa')[3];
 const clase = () => S.db.betonNou ? CLASE_BETON : CLASE;
-const contactul = ult => { const o = om(); return o.telefon ? o.nume + ', ' + o.telefon : ult ? ult.contact : o.nume + ', '; };
+const contactul = ult => { const o = om(); return o.telefon ? o.nume + ', ' + String(o.telefon).trim().replace(/^373(?=\d{8}$)/, '+373') : ult ? ult.contact : o.nume + ', '; };
 const areBeton = () => !!S.db.beton;
 const TEXTB = { netrimisa: 'Nu a ajuns în grup', trimisa: 'Așteaptă confirmarea furnizorului', confirmata: 'Confirmată de furnizor', refuzata: 'Furnizorul nu poate livra', anulata: 'Anulată', livrata: 'Livrată' };
 const gataB = o => ['anulata', 'livrata'].includes(o.stare);
